@@ -1,0 +1,24 @@
+{
+  "originHash" : "7c6848d9ad34826d8b571ad89ce744484f4ff3bf27799c18ae0a8cbb5b18680b",
+  "pins" : [
+    {
+      "identity" : "llapiservice",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/beemol/LLApiService.git",
+      "state" : {
+        "revision" : "e50bfc4342015495acda2c1522c8ae7a52763ef5",
+        "version" : "0.2.0"
+      }
+    },
+    {
+      "identity" : "llcore",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/beemol/LLCore.git",
+      "state" : {
+        "revision" : "e1de97922dc5c9d289037d10fee87de6f326b9cc",
+        "version" : "0.2.0"
+      }
+    }
+  ],
+  "version" : 3
+}
