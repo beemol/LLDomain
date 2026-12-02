@@ -217,6 +217,63 @@ public enum TestFixtures {
         """
     }
     
+    // MARK: - PrimeXBT Fixtures
+
+    public enum PrimeXBT {
+        public static let successMetrics = """
+        {
+            "accountId": "L123456",
+            "name": "L123456",
+            "currency": "USD",
+            "currencyScale": 2,
+            "realMoney": false,
+            "type": "DEMO",
+            "server": "DEMO",
+            "balance": 10000.00,
+            "bonus": 50.00,
+            "equity": 10057.60,
+            "upl": 7.60,
+            "maintenanceMargin": 125.50,
+            "marginRatio": 1.25
+        }
+        """
+
+        public static let successBTCAccount = """
+        {
+            "accountId": "L654321",
+            "currency": "BTC",
+            "currencyScale": 8,
+            "balance": 0.25000000,
+            "equity": 0.26000000,
+            "maintenanceMargin": 0.0
+        }
+        """
+
+        public static let errorAccessDenied = """
+        {
+            "code": "ACCESS_DENIED",
+            "description": "Invalid API key or signature",
+            "rid": "front/b6420f96-8029-4e4a-a410-8b5ca1228fd7"
+        }
+        """
+
+        public static let errorNotPermitted = """
+        {
+            "code": "NOT_PERMITTED",
+            "description": "The key permission is read and the route needs trade",
+            "rid": "front/1c3a9a52-0f2f-4d34-b0e9-1c3a3c3d2f1a"
+        }
+        """
+
+        public static let errorServiceUnavailable = """
+        {
+            "code": "SERVICE_UNAVAILABLE",
+            "description": "The server is still loading keys, retry shortly",
+            "rid": "front/9d2b7f11-2c64-4f0e-9c8e-5a1f0e2b3c4d"
+        }
+        """
+    }
+
     // MARK: - Invalid/Edge Cases
     
     public enum EdgeCases {
@@ -244,6 +301,14 @@ public enum TestFixtures {
         public static let binance = Credentials(
             apiKey: "test-binance-key",
             apiSecret: "test-binance-secret",
+            passphrase: nil
+        )
+
+        /// Placeholder only. PrimeXBT secrets are base64 PKCS#8 Ed25519 keys;
+        /// tests that need a real signature generate one with CryptoKit.
+        public static let primexbt = Credentials(
+            apiKey: "test-primexbt-key",
+            apiSecret: "MC4CAQAwBQYDK2VwBCIEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
             passphrase: nil
         )
     }

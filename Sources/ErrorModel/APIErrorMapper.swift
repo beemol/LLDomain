@@ -30,21 +30,21 @@ public struct APIErrorMapper {
     /// Maps an HTTP response + body into a domain error; returns nil for status 200.
     public static func mapHTTPResponse(exchange: ExchangeIdentifier, endpoint: String?, data: Data, response: HTTPURLResponse) -> APIDomainError? {
         let status = response.statusCode
-        guard status != 200 else { return nil }
+        guard !(200...299).contains(status) else { return nil }
 
         // Parse a light-weight representation of the error body
         let body = parseErrorBody(exchange: exchange, data: data)
 
         // First, apply generic HTTP status mapping
         if status == 401 {
-            if let mapped = ExchangeAPIErrorRegistry.map(exchange: exchange, httpStatus: status, code: body.code, message: body.message, endpoint: endpoint) {
+            if let mapped = ExchangeAPIErrorRegistry.map(exchange: exchange, httpStatus: status, code: body.code, message: body.message, endpoint: endpoint, requestId: body.requestId) {
                 return mapped
             }
             let ctx = APIErrorContext(exchange: exchange, httpStatus: status, apiCode: body.code, requestId: body.requestId, endpoint: endpoint, rawMessage: body.message)
             return .invalidCredentials(context: ctx)
         }
         if status == 403 {
-            if let mapped = ExchangeAPIErrorRegistry.map(exchange: exchange, httpStatus: status, code: body.code, message: body.message, endpoint: endpoint) {
+            if let mapped = ExchangeAPIErrorRegistry.map(exchange: exchange, httpStatus: status, code: body.code, message: body.message, endpoint: endpoint, requestId: body.requestId) {
                 return mapped
             }
             let ctx = APIErrorContext(exchange: exchange, httpStatus: status, apiCode: body.code, requestId: body.requestId, endpoint: endpoint, rawMessage: body.message)
@@ -55,6 +55,12 @@ public struct APIErrorMapper {
             return .rateLimited(context: ctx)
         }
         if (500...599).contains(status) {
+            // Let the exchange registry classify known 5xx codes first (for
+            // example PrimeXBT's retryable `SERVICE_UNAVAILABLE`).
+            if let mapped = ExchangeAPIErrorRegistry.map(exchange: exchange, httpStatus: status, code: body.code, message: body.message, endpoint: endpoint, requestId: body.requestId) {
+                return mapped
+            }
+
             // Try to detect maintenance via message hint
             let lower = (body.message ?? "").lowercased()
             let isMaintenance = lower.contains("mainten") || lower.contains("unavailable")
@@ -63,7 +69,7 @@ public struct APIErrorMapper {
         }
 
         // Next, try exchange-specific mapping via error code/message
-        if let mapped = ExchangeAPIErrorRegistry.map(exchange: exchange, httpStatus: status, code: body.code, message: body.message, endpoint: endpoint) {
+        if let mapped = ExchangeAPIErrorRegistry.map(exchange: exchange, httpStatus: status, code: body.code, message: body.message, endpoint: endpoint, requestId: body.requestId) {
             return mapped
         }
 
@@ -104,6 +110,13 @@ public struct APIErrorMapper {
             let requestId = json["requestId"] as? String
             return ParsedErrorBody(code: codeString, message: msg, requestId: requestId)
             
+        case .primexbt:
+            // PrimeXBT format: { "code": "ACCESS_DENIED", "description": "...", "rid": "..." }
+            let codeString = json["code"] as? String
+            let msg = json["description"] as? String ?? json["message"] as? String
+            let requestId = json["rid"] as? String
+            return ParsedErrorBody(code: codeString, message: msg, requestId: requestId)
+
         default:
             return ParsedErrorBody(code: nil, message: nil, requestId: nil)
         }

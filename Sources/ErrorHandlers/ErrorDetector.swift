@@ -21,6 +21,8 @@ public struct AplicationErrorDetectorFactory {
             return KucoinErrorDetector()
         case .binance:
             return BinanceErrorDetector()
+        case .primexbt:
+            return PrimeXBTErrorDetector()
         default:
             return nil
         }
@@ -106,6 +108,46 @@ public struct KucoinErrorDetector: LLDomainErrorDetector {
                 throw APIDomainError.permissionDenied(context: context)
             case "429000": // Too many requests
                 throw APIDomainError.rateLimited(context: context)
+            default:
+                throw APIDomainError.unknown(context: context)
+            }
+        }
+    }
+}
+
+public struct PrimeXBTErrorDetector: LLDomainErrorDetector {
+    public init() {}
+
+    public func detectError(data: Data, response: URLResponse) throws {
+        let exchange: ExchangeIdentifier = .primexbt
+        let endpoint: String = (response as? HTTPURLResponse)?.url?.absoluteString ?? "PrimeXBT Endpoint"
+
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else {
+            // Can't parse JSON - no application error detected, let parser handle invalid JSON
+            return
+        }
+
+        // PrimeXBT format: {"code":"ACCESS_DENIED","description":"...","rid":"..."}
+        if let code = json["code"] as? String,
+           let description = json["description"] as? String {
+
+            let context = APIErrorContext(
+                exchange: exchange,
+                httpStatus: 200,
+                apiCode: code,
+                requestId: json["rid"] as? String,
+                endpoint: endpoint,
+                rawMessage: description
+            )
+
+            // Map PrimeXBT error codes to domain errors
+            switch code {
+            case "ACCESS_DENIED": // Bad signature, unknown/expired key, clock, or IP
+                throw APIDomainError.invalidCredentials(context: context)
+            case "NOT_PERMITTED": // Key lacks the required permission
+                throw APIDomainError.permissionDenied(context: context)
+            case "SERVICE_UNAVAILABLE": // Server still loading keys, retry
+                throw APIDomainError.server(context: context)
             default:
                 throw APIDomainError.unknown(context: context)
             }

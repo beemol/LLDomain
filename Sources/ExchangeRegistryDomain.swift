@@ -5,6 +5,7 @@
 //  Created by Aleh Fiodarau on 10/9/26.
 //
 
+import Foundation
 import LLCore
 import LLApiService
 
@@ -45,29 +46,104 @@ public class RegistryHelper {
         )
     }
     
-    public func getBybitRegistry(signer: RequestSigner) -> ExchangeRegistry {
-        
-        let bybitParserFactory: @Sendable (EndpointID) -> any LLResponseParserProtocol = { endpointType in
-            switch endpointType {
-            case .wallet(_):
-                return BybitUnifiedWalletDataParser()
-            case .apiKeyInfo:
-                return ByBitApiKeyInfoParser()
+    public func defaultCapabilitiesForPrimeXBT() -> ExchangeCapabilities {
+        // A PrimeXBT key is bound to one margin account, so there is a single
+        // unified wallet. Demo and live keys share the same host; only the key
+        // determines which account is read. There is no key-info route.
+        ExchangeCapabilities(
+            urls: [
+                .production: "https://api.primexbt.com"
+            ],
+            endpoints: [
+                .wallet(.unified): "/v3/trading/metrics"
+            ]
+        )
+    }
+    
+    public func getRegistry(for exchanges: [ExchangeIdentifier: RequestSigner]) -> ExchangeRegistry {
+        struct MockSigner: RequestSigner {
+            func sign(payload: String, secret: String) throws -> String {
+                let input = "\(secret):\(payload)"
+                return input.data(using: .utf8)!.base64EncodedString()
             }
         }
         
-        let bybitRequestBuilderFactory: @Sendable (ExchangeConfiguration, Credentials, EndpointID) -> LLAPIRequestBuilder = { config, creds, endpointType in
-            switch endpointType {
-            case .wallet(let walletType):
-                return BybitWalletAPIRequestBuilder(exchangeConfiguration: config, walletType: walletType, creds: creds, signer: signer)
-            case .apiKeyInfo:
-                return BybitAPIKeyInfoAPIRequestBuilder(exchangeConfiguration: config, creds: creds, signer: signer)
+        
+        var capabilities: [ExchangeIdentifier: ExchangeCapabilities] = [:]
+        var parserFactories: [ExchangeIdentifier: @Sendable (EndpointID) -> any LLResponseParserProtocol] = [:]
+        var errorDetectors: [ExchangeIdentifier: LLDomainErrorDetector] = [:]
+        var requestBuilderFactories: [ExchangeIdentifier: @Sendable (ExchangeConfiguration, Credentials, EndpointID) -> LLAPIRequestBuilder] = [:]
+        
+        for exchangeID in exchanges.keys {
+            
+            switch exchangeID {
+            case .bybit:
+                capabilities[.bybit] = defaultCapabilitiesForBybit()
+                
+                let bybitParserFactory: @Sendable (EndpointID) -> any LLResponseParserProtocol = { endpointType in
+                    switch endpointType {
+                    case .wallet(_):
+                        return BybitUnifiedWalletDataParser()
+                    case .apiKeyInfo:
+                        return ByBitApiKeyInfoParser()
+                    }
+                }
+                
+                parserFactories[.bybit] = bybitParserFactory
+                errorDetectors[.bybit] = BybitErrorDetector()
+                
+                let signer = exchanges[.bybit] ?? MockSigner()
+                let bybitRequestBuilderFactory: @Sendable (ExchangeConfiguration, Credentials, EndpointID) -> LLAPIRequestBuilder = { config, creds, endpointType in
+                    switch endpointType {
+                    case .wallet(let walletType):
+                        return BybitWalletAPIRequestBuilder(exchangeConfiguration: config, walletType: walletType, creds: creds, signer: signer)
+                    case .apiKeyInfo:
+                        return BybitAPIKeyInfoAPIRequestBuilder(exchangeConfiguration: config, creds: creds, signer: signer)
+                    }
+                }
+                
+                requestBuilderFactories[.bybit] = bybitRequestBuilderFactory
+                
+            default: // PrimeXBT
+                capabilities[.primexbt] = defaultCapabilitiesForPrimeXBT()
+                
+                let primeXBTParserFactory: @Sendable (EndpointID) -> any LLResponseParserProtocol = { endpointType in
+                    switch endpointType {
+                    case .wallet(_):
+                        return PrimeXBTWalletDataParser()
+                    case .apiKeyInfo:
+                        // PrimeXBT has no key-info route; the expiration check is a no-op.
+                        return PrimeXBTWalletDataParser()
+                    }
+                }
+                
+                parserFactories[.primexbt] = primeXBTParserFactory
+                errorDetectors[.primexbt] = PrimeXBTErrorDetector()
+                
+                let signer = exchanges[.primexbt] ?? MockSigner()
+                let primeXBTRequestBuilderFactory: @Sendable (ExchangeConfiguration, Credentials, EndpointID) -> LLAPIRequestBuilder = { config, creds, endpointType in
+                    switch endpointType {
+                    case .wallet(_):
+                        return PrimeXBTWalletAPIRequestBuilder(exchangeConfiguration: config, creds: creds, signer: signer)
+                    case .apiKeyInfo:
+                        // Not registered in capabilities. Fail explicitly if ever called.
+                        return UnsupportedAPIRequestBuilder()
+                    }
+                }
+                
+                requestBuilderFactories[.primexbt] = primeXBTRequestBuilderFactory
             }
         }
         
-        return ExchangeRegistry(capabilities: [.bybit: defaultCapabilitiesForBybit()],
-                             parserFactories: [.bybit: bybitParserFactory],
-                              errorDetectors: [.bybit: BybitErrorDetector()],
-                     requestBuilderFactories: [.bybit: bybitRequestBuilderFactory])
+        return ExchangeRegistry(capabilities: capabilities,
+                             parserFactories: parserFactories,
+                              errorDetectors: errorDetectors,
+                     requestBuilderFactories: requestBuilderFactories)
+    }
+}
+
+private struct UnsupportedAPIRequestBuilder: LLAPIRequestBuilder {
+    func createRequest() throws -> URLRequest {
+        throw APIError.invalidRequest
     }
 }

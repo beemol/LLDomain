@@ -23,6 +23,8 @@ public struct APIRequestBuilderFactory {
         switch accountName {
         case .bybit:
             return BybitWalletAPIRequestBuilder(exchangeConfiguration: exchangeConfiguration, walletType: exchange.walletType, creds: credentials, signer: signer)
+        case .primexbt:
+            return PrimeXBTWalletAPIRequestBuilder(exchangeConfiguration: exchangeConfiguration, creds: credentials, signer: signer)
 //        case .kucoin:
 //            return KuCoinAPIRequestBuilder(exchangeConfiguration: ExchangeConfiguration, creds: credentials)
 //        case .binance:
@@ -102,6 +104,60 @@ struct BybitWalletAPIRequestBuilder: LLAPIRequestBuilder {
             throw APIError.invalidRequest
         }
     }
+}
+
+// MARK: - PrimeXBT Request Builder
+
+/// Builds the signed `GET /v3/trading/metrics` request.
+///
+/// PrimeXBT signs five newline-separated lines: method, path (including
+/// `/v3/trading`), query, epoch-millisecond timestamp, and the lowercase hex
+/// SHA-256 of the body. A GET without a body hashes the empty string.
+struct PrimeXBTWalletAPIRequestBuilder: LLAPIRequestBuilder {
+    let exchangeConfiguration: ExchangeConfiguration
+    let creds: Credentials
+    let signer: RequestSigner
+
+    func createRequest() throws -> URLRequest {
+        guard let endpoint = exchangeConfiguration.endpoint(for: .wallet(.unified)),
+              let url = URL(string: exchangeConfiguration.baseURL + endpoint) else {
+            throw APIError.invalidRequest
+        }
+
+        let method = "GET"
+        let (path, query) = Self.splitPathAndQuery(endpoint)
+        let timestamp = String(Int(Date().timeIntervalSince1970 * 1000))
+        let bodyHash = Self.emptyBodySHA256
+        let signaturePayload = [method, path, query, timestamp, bodyHash].joined(separator: "\n")
+
+        do {
+            let signature = try signer.sign(payload: signaturePayload, secret: creds.apiSecret)
+
+            var request = URLRequest(url: url)
+            request.httpMethod = method
+            request.setValue(creds.apiKey, forHTTPHeaderField: "X-API-KEY")
+            request.setValue(timestamp, forHTTPHeaderField: "X-API-TIMESTAMP")
+            request.setValue(signature, forHTTPHeaderField: "X-API-SIGNATURE")
+            return request
+        } catch {
+            throw APIError.invalidRequest
+        }
+    }
+
+    private static func splitPathAndQuery(_ endpoint: String) -> (path: String, query: String) {
+        guard let questionMark = endpoint.firstIndex(of: "?") else {
+            return (endpoint, "")
+        }
+        let path = String(endpoint[..<questionMark])
+        let query = String(endpoint[endpoint.index(after: questionMark)...])
+        return (path, query)
+    }
+
+
+    /// Lowercase hex SHA-256 of an empty body. The PrimeXBT metrics request is
+    /// a GET with no body, so this is constant and the module needs no crypto
+    /// dependency.
+    private static let emptyBodySHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 }
 
 //struct KuCoinAPIRequestBuilder: LLAPIRequestBuilder {

@@ -10,9 +10,9 @@ import LLCore
 
 public struct ExchangeAPIErrorRegistry {
     /// Returns a domain error case for a given exchange and code/message context if known.
-    public static func map(exchange: ExchangeIdentifier, httpStatus: Int?, code: String?, message: String?, endpoint: String?) -> APIDomainError? {
+    public static func map(exchange: ExchangeIdentifier, httpStatus: Int?, code: String?, message: String?, endpoint: String?, requestId: String? = nil) -> APIDomainError? {
         let normalizedCode = code?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let context = APIErrorContext(exchange: exchange, httpStatus: httpStatus, apiCode: normalizedCode, requestId: nil, endpoint: endpoint, rawMessage: message)
+        let context = APIErrorContext(exchange: exchange, httpStatus: httpStatus, apiCode: normalizedCode, requestId: requestId, endpoint: endpoint, rawMessage: message)
 
         switch exchange {
         case .binance:
@@ -50,6 +50,18 @@ public struct ExchangeAPIErrorRegistry {
             default: break
             }
             
+        case .primexbt:
+            // PrimeXBT: stable string codes. `ACCESS_DENIED` deliberately covers
+            // a bad signature, an unknown/expired key, a clock outside the
+            // receive window and an IP outside the allowlist - the API does not
+            // tell them apart, so they share one bucket.
+            switch normalizedCode {
+            case "ACCESS_DENIED": return .invalidCredentials(context: context)
+            case "NOT_PERMITTED": return .permissionDenied(context: context)
+            case "SERVICE_UNAVAILABLE": return .server(context: context)
+            default: break
+            }
+
         default: return nil
         }
 

@@ -39,6 +39,8 @@ public struct WalletDataParserFactory {
             return KuCoinWalletDataParser(walletType: exchange.walletType)
         case .binance:
             return BinanceWalletDataParser()
+        case .primexbt:
+            return PrimeXBTWalletDataParser()
         default:
             return BybitUnifiedWalletDataParser()
         }
@@ -132,6 +134,31 @@ private func parseDouble(_ value: Any?) -> Double? {
         return numValue.doubleValue
     }
     return nil
+}
+
+// MARK: - PrimeXBT Parser
+
+/// Parses `GET /v3/trading/metrics`, whose body is a flat object rather than
+/// an envelope. Amounts are denominated in the account's `currency` (USD or
+/// BTC), but `WalletData` only carries the numeric values.
+struct PrimeXBTWalletDataParser: WalletDataParserProtocol {
+    func parseWalletBalance(from data: Data) -> WalletData? {
+        do {
+            guard let json = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
+                  let equity = parseDouble(json["equity"]),
+                  let balance = parseDouble(json["balance"]) else {
+                return nil
+            }
+
+            // `maintenanceMargin` covers cross positions only; isolated risk
+            // lives on each position, so it can be 0 for an isolated account.
+            let maintenanceMargin = parseDouble(json["maintenanceMargin"]) ?? 0
+            return WalletData(totalEquity: equity, walletBalance: balance, maintenanceMargin: maintenanceMargin)
+        } catch {
+            print("PrimeXBT JSON Parse Error: \(error.localizedDescription)")
+            return nil
+        }
+    }
 }
 
 // MARK: - KuCoin Parser

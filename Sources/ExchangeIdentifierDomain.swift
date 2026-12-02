@@ -13,4 +13,5 @@ public extension ExchangeIdentifier {
     static let bybit = ExchangeIdentifier(rawValue: "bybit")
     static let kucoin = ExchangeIdentifier(rawValue: "kucoin")
     static let binance = ExchangeIdentifier(rawValue: "binance")
+    static let primexbt = ExchangeIdentifier(rawValue: "primexbt")
 }
