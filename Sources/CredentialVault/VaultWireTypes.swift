@@ -63,13 +63,11 @@ public extension VaultRecordEnvelope {
         guard keyVersion >= 1, recordVersion >= 1 else {
             throw VaultWireValidationError.invalidRecordID
         }
-        guard let nonceData = Base64URL.decode(nonce),
-              nonceData.count == VaultAPIContract.nonceByteCount else {
+        do {
+            try AEADValidation.validate(nonce: nonce, sealed: sealed)
+        } catch AEADValidationError.invalidNonce {
             throw VaultWireValidationError.invalidNonce
-        }
-        guard let sealedData = Base64URL.decode(sealed),
-              sealedData.count >= VaultAPIContract.minSealedByteCount,
-              sealedData.count <= VaultAPIContract.maxSealedByteCount else {
+        } catch {
             throw VaultWireValidationError.invalidSealedPayload
         }
     }
