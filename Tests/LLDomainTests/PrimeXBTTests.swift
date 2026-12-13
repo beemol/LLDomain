@@ -42,15 +42,17 @@ struct PrimeXBTTests {
     @Suite("Capabilities")
     struct CapabilitiesTests {
 
-        @Test("Registers one production margin wallet and no key-info route")
+        @Test("Registers the three currency wallets and no key-info route")
         func testCapabilities() throws {
             let registry = RegistryHelper().getBybitRegistry(signer: CapturingSigner())
             let capabilities = try #require(registry.capabilities(for: .primexbt))
 
             #expect(capabilities.urls == [.production: "https://api.primexbt.com"])
-            #expect(capabilities.endpoints[.wallet(.unified)] == "/v3/trading/metrics")
+            #expect(capabilities.endpoints[.wallet(.usdt)] == "/v3/trading/metrics?currency=USDT")
+            #expect(capabilities.endpoints[.wallet(.usdc)] == "/v3/trading/metrics?currency=USDC")
+            #expect(capabilities.endpoints[.wallet(.usd)] == "/v3/trading/metrics?currency=USD")
             #expect(capabilities.endpoints[.apiKeyInfo] == nil)
-            #expect(capabilities.availableWalletTypes == [.unified])
+            #expect(capabilities.availableWalletTypes == [.usdt, .usdc, .usd])
             #expect(capabilities.availableEnvironments == [.production])
         }
 
@@ -61,7 +63,7 @@ struct PrimeXBTTests {
 
         @Test("Factory selects the PrimeXBT parser")
         func testParserFactory() {
-            let parser = WalletDataParserFactory.parser(for: Exchange(.primexbt, wallet: .unified))
+            let parser = WalletDataParserFactory.parser(for: Exchange(.primexbt, wallet: .usdt))
             #expect(parser is PrimeXBTWalletDataParser)
         }
     }
@@ -119,7 +121,7 @@ struct PrimeXBTTests {
 
         @Test("Builds a signed GET metrics request")
         func testBuildsRequest() throws {
-            let exchange = Exchange(.primexbt, wallet: .unified)
+            let exchange = Exchange(.primexbt, wallet: .usdc)
             let registry = RegistryHelper().getBybitRegistry(signer: CapturingSigner())
             let configuration = try #require(registry.configuration(for: exchange))
             let credentials = TestFixtures.TestCredentials.primexbt
@@ -127,13 +129,14 @@ struct PrimeXBTTests {
 
             let builder = PrimeXBTWalletAPIRequestBuilder(
                 exchangeConfiguration: configuration,
+                walletType: .usdc,
                 creds: credentials,
                 signer: signer
             )
             let request = try builder.createRequest()
 
             #expect(request.httpMethod == "GET")
-            #expect(request.url?.absoluteString == "https://api.primexbt.com/v3/trading/metrics")
+            #expect(request.url?.absoluteString == "https://api.primexbt.com/v3/trading/metrics?currency=USDC")
             #expect(request.value(forHTTPHeaderField: "X-API-KEY") == credentials.apiKey)
             #expect(request.value(forHTTPHeaderField: "X-API-TIMESTAMP") != nil)
             #expect(request.value(forHTTPHeaderField: "X-API-SIGNATURE") == "test-signature")
@@ -143,9 +146,33 @@ struct PrimeXBTTests {
             #expect(lines.count == 5)
             #expect(lines[0] == "GET")
             #expect(lines[1] == "/v3/trading/metrics")
-            #expect(lines[2] == "")
+            #expect(lines[2] == "currency=USDC")
             #expect(Int(lines[3]) != nil)
             #expect(lines[4] == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        }
+
+        @Test("Routes each wallet to its own currency endpoint")
+        func testWalletRouting() throws {
+            let registry = RegistryHelper().getBybitRegistry(signer: CapturingSigner())
+            let wallets: [(WalletType, String)] = [(.usdt, "USDT"), (.usdc, "USDC"), (.usd, "USD")]
+
+            for (wallet, currency) in wallets {
+                let configuration = try #require(
+                    registry.configuration(for: Exchange(.primexbt, wallet: wallet))
+                )
+                let signer = CapturingSigner()
+                let builder = PrimeXBTWalletAPIRequestBuilder(
+                    exchangeConfiguration: configuration,
+                    walletType: wallet,
+                    creds: TestFixtures.TestCredentials.primexbt,
+                    signer: signer
+                )
+                let request = try builder.createRequest()
+
+                #expect(request.url?.absoluteString == "https://api.primexbt.com/v3/trading/metrics?currency=\(currency)")
+                let lines = try #require(signer.payload).components(separatedBy: "\n")
+                #expect(lines[2] == "currency=\(currency)")
+            }
         }
     }
 
