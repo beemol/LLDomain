@@ -30,8 +30,9 @@ public struct WalletDataParserFactory {
             switch exchange.walletType {
             case .spot:
                 return BybitSpotWalletDataParser()
-            default:
-                // Unified and futures share the same balance payload.
+            case .unified:
+                return BybitUnifiedWalletDataParser()
+            case .futures:
                 return BybitUnifiedWalletDataParser()
             }
         case .kucoin:
@@ -138,8 +139,8 @@ private func parseDouble(_ value: Any?) -> Double? {
 // MARK: - PrimeXBT Parser
 
 /// Parses `GET /v3/trading/metrics`, whose body is a flat object rather than
-/// an envelope. Amounts are denominated in the wallet's `currency` (USD, USDT
-/// or USDC), but `WalletData` only carries the numeric values.
+/// an envelope. Amounts are denominated in the account's `currency` (USD or
+/// BTC), but `WalletData` only carries the numeric values.
 struct PrimeXBTWalletDataParser: WalletDataParserProtocol {
     func parseWalletBalance(from data: Data) -> WalletData? {
         do {
@@ -178,9 +179,10 @@ struct KuCoinWalletDataParser: WalletDataParserProtocol {
             switch walletType {
             case .spot:
                 return parseSpotWalletBalance(from: json)
-            default:
-                // Futures and unified share the same payload; KuCoin has no unified wallet.
+            case .futures:
                 return parseFuturesWalletBalance(from: json)
+            case .unified:
+                return parseFuturesWalletBalance(from: json) // Kucoin does not have unified wallet
             }
             
         } catch {

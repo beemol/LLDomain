@@ -47,18 +47,15 @@ public class RegistryHelper {
     }
     
     public func defaultCapabilitiesForPrimeXBT() -> ExchangeCapabilities {
-        // A PrimeXBT margin account is denominated in a single currency, so the
-        // exchange exposes one wallet per supported currency. Demo and live keys
-        // share the same host; only the key determines which account is read.
-        // There is no key-info route.
+        // A PrimeXBT key is bound to one margin account, so there is a single
+        // unified wallet. Demo and live keys share the same host; only the key
+        // determines which account is read. There is no key-info route.
         ExchangeCapabilities(
             urls: [
                 .production: "https://api.primexbt.com"
             ],
             endpoints: [
-                .wallet(.usdt): "/v3/trading/metrics?currency=USDT",
-                .wallet(.usdc): "/v3/trading/metrics?currency=USDC",
-                .wallet(.usd): "/v3/trading/metrics?currency=USD"
+                .wallet(.unified): "/v3/trading/metrics"
             ]
         )
     }
@@ -126,8 +123,8 @@ public class RegistryHelper {
                 let signer = exchanges[.primexbt] ?? MockSigner()
                 let primeXBTRequestBuilderFactory: @Sendable (ExchangeConfiguration, Credentials, EndpointID) -> LLAPIRequestBuilder = { config, creds, endpointType in
                     switch endpointType {
-                    case .wallet(let walletType):
-                        return PrimeXBTWalletAPIRequestBuilder(exchangeConfiguration: config, walletType: walletType, creds: creds, signer: signer)
+                    case .wallet(_):
+                        return PrimeXBTWalletAPIRequestBuilder(exchangeConfiguration: config, creds: creds, signer: signer)
                     case .apiKeyInfo:
                         // Not registered in capabilities. Fail explicitly if ever called.
                         return UnsupportedAPIRequestBuilder()

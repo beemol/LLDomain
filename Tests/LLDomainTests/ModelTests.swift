@@ -176,10 +176,7 @@ struct ModelTests {
             #expect(types.contains(.spot))
             #expect(types.contains(.futures))
             #expect(types.contains(.unified))
-            #expect(types.contains(.usdt))
-            #expect(types.contains(.usdc))
-            #expect(types.contains(.usd))
-            #expect(types.count == 6)
+            #expect(types.count == 3)
         }
         
         @Test("Wallet type raw values")
@@ -187,9 +184,6 @@ struct ModelTests {
             #expect(WalletType.spot.rawValue == "spot")
             #expect(WalletType.futures.rawValue == "futures")
             #expect(WalletType.unified.rawValue == "unified")
-            #expect(WalletType.usdt.rawValue == "usdt")
-            #expect(WalletType.usdc.rawValue == "usdc")
-            #expect(WalletType.usd.rawValue == "usd")
         }
         
         @Test("Wallet type is hashable")
@@ -198,11 +192,8 @@ struct ModelTests {
             set.insert(.spot)
             set.insert(.futures)
             set.insert(.unified)
-            set.insert(.usdt)
-            set.insert(.usdc)
-            set.insert(.usd)
             
-            #expect(set.count == 6)
+            #expect(set.count == 3)
         }
         
         @Test("WalletType is Sendable")

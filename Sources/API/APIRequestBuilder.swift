@@ -24,7 +24,7 @@ public struct APIRequestBuilderFactory {
         case .bybit:
             return BybitWalletAPIRequestBuilder(exchangeConfiguration: exchangeConfiguration, walletType: exchange.walletType, creds: credentials, signer: signer)
         case .primexbt:
-            return PrimeXBTWalletAPIRequestBuilder(exchangeConfiguration: exchangeConfiguration, walletType: exchange.walletType, creds: credentials, signer: signer)
+            return PrimeXBTWalletAPIRequestBuilder(exchangeConfiguration: exchangeConfiguration, creds: credentials, signer: signer)
 //        case .kucoin:
 //            return KuCoinAPIRequestBuilder(exchangeConfiguration: ExchangeConfiguration, creds: credentials)
 //        case .binance:
@@ -115,12 +115,11 @@ struct BybitWalletAPIRequestBuilder: LLAPIRequestBuilder {
 /// SHA-256 of the body. A GET without a body hashes the empty string.
 struct PrimeXBTWalletAPIRequestBuilder: LLAPIRequestBuilder {
     let exchangeConfiguration: ExchangeConfiguration
-    let walletType: WalletType
     let creds: Credentials
     let signer: RequestSigner
 
     func createRequest() throws -> URLRequest {
-        guard let endpoint = exchangeConfiguration.endpoint(for: .wallet(walletType)),
+        guard let endpoint = exchangeConfiguration.endpoint(for: .wallet(.unified)),
               let url = URL(string: exchangeConfiguration.baseURL + endpoint) else {
             throw APIError.invalidRequest
         }
