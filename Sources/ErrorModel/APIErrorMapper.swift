@@ -110,7 +110,7 @@ public struct APIErrorMapper {
             let requestId = json["requestId"] as? String
             return ParsedErrorBody(code: codeString, message: msg, requestId: requestId)
             
-        case .primexbt:
+        case .primexbtUSDT, .primexbtUSDC, .primexbtUSD:
             // PrimeXBT format: { "code": "ACCESS_DENIED", "description": "...", "rid": "..." }
             let codeString = json["code"] as? String
             let msg = json["description"] as? String ?? json["message"] as? String

@@ -23,7 +23,7 @@ public struct APIRequestBuilderFactory {
         switch accountName {
         case .bybit:
             return BybitWalletAPIRequestBuilder(exchangeConfiguration: exchangeConfiguration, walletType: exchange.walletType, creds: credentials, signer: signer)
-        case .primexbt:
+        case .primexbtUSDT, .primexbtUSDC, .primexbtUSD:
             return PrimeXBTWalletAPIRequestBuilder(exchangeConfiguration: exchangeConfiguration, creds: credentials, signer: signer)
 //        case .kucoin:
 //            return KuCoinAPIRequestBuilder(exchangeConfiguration: ExchangeConfiguration, creds: credentials)

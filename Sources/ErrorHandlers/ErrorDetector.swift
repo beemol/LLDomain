@@ -21,8 +21,8 @@ public struct AplicationErrorDetectorFactory {
             return KucoinErrorDetector()
         case .binance:
             return BinanceErrorDetector()
-        case .primexbt:
-            return PrimeXBTErrorDetector()
+        case .primexbtUSDT, .primexbtUSDC, .primexbtUSD:
+            return PrimeXBTErrorDetector(exchange: exchangeName)
         default:
             return nil
         }
@@ -116,10 +116,13 @@ public struct KucoinErrorDetector: LLDomainErrorDetector {
 }
 
 public struct PrimeXBTErrorDetector: LLDomainErrorDetector {
-    public init() {}
+    private let exchange: ExchangeIdentifier
+
+    public init(exchange: ExchangeIdentifier = .primexbtUSDT) {
+        self.exchange = exchange
+    }
 
     public func detectError(data: Data, response: URLResponse) throws {
-        let exchange: ExchangeIdentifier = .primexbt
         let endpoint: String = (response as? HTTPURLResponse)?.url?.absoluteString ?? "PrimeXBT Endpoint"
 
         guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else {

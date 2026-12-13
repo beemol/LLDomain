@@ -50,7 +50,7 @@ public struct ExchangeAPIErrorRegistry {
             default: break
             }
             
-        case .primexbt:
+        case .primexbtUSDT, .primexbtUSDC, .primexbtUSD:
             // PrimeXBT: stable string codes. `ACCESS_DENIED` deliberately covers
             // a bad signature, an unknown/expired key, a clock outside the
             // receive window and an IP outside the allowlist - the API does not

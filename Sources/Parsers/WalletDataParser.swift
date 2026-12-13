@@ -39,7 +39,7 @@ public struct WalletDataParserFactory {
             return KuCoinWalletDataParser(walletType: exchange.walletType)
         case .binance:
             return BinanceWalletDataParser()
-        case .primexbt:
+        case .primexbtUSDT, .primexbtUSDC, .primexbtUSD:
             return PrimeXBTWalletDataParser()
         default:
             return BybitUnifiedWalletDataParser()

@@ -12,7 +12,12 @@ import LLCore
 
 extension RegistryHelper {
     func getBybitRegistry(signer: RequestSigner) -> ExchangeRegistry {
-        getRegistry(for: [.bybit: signer, .primexbt: signer])
+        getRegistry(for: [
+            .bybit: signer,
+            .primexbtUSDT: signer,
+            .primexbtUSDC: signer,
+            .primexbtUSD: signer
+        ])
     }
 }
 
@@ -42,26 +47,32 @@ struct PrimeXBTTests {
     @Suite("Capabilities")
     struct CapabilitiesTests {
 
-        @Test("Registers one production margin wallet and no key-info route")
+        @Test("Registers each currency account as a production margin wallet")
         func testCapabilities() throws {
             let registry = RegistryHelper().getBybitRegistry(signer: CapturingSigner())
-            let capabilities = try #require(registry.capabilities(for: .primexbt))
 
-            #expect(capabilities.urls == [.production: "https://api.primexbt.com"])
-            #expect(capabilities.endpoints[.wallet(.unified)] == "/v3/trading/metrics")
-            #expect(capabilities.endpoints[.apiKeyInfo] == nil)
-            #expect(capabilities.availableWalletTypes == [.unified])
-            #expect(capabilities.availableEnvironments == [.production])
+            for identifier in [ExchangeIdentifier.primexbtUSDT, .primexbtUSDC, .primexbtUSD] {
+                let capabilities = try #require(registry.capabilities(for: identifier))
+
+                #expect(capabilities.urls == [.production: "https://api.primexbt.com"])
+                #expect(capabilities.endpoints[.wallet(.unified)] == "/v3/trading/metrics")
+                #expect(capabilities.endpoints[.apiKeyInfo] == nil)
+                #expect(capabilities.availableWalletTypes == [.unified])
+                #expect(capabilities.availableEnvironments == [.production])
+            }
         }
 
-        @Test("Exposes the exchange identifier")
+        @Test("Exposes one exchange per account currency")
         func testIdentifier() {
-            #expect(ExchangeIdentifier.primexbt.rawValue == "primexbt")
+            #expect(ExchangeIdentifier.primexbtUSDT.rawValue == "primexbt-usdt")
+            #expect(ExchangeIdentifier.primexbtUSDC.rawValue == "primexbt-usdc")
+            #expect(ExchangeIdentifier.primexbtUSD.rawValue == "primexbt-usd")
+            #expect(ExchangeIdentifier.primexbtUSDT.displayName == "PrimeXBT USDT")
         }
 
         @Test("Factory selects the PrimeXBT parser")
         func testParserFactory() {
-            let parser = WalletDataParserFactory.parser(for: Exchange(.primexbt, wallet: .unified))
+            let parser = WalletDataParserFactory.parser(for: Exchange(.primexbtUSDT, wallet: .unified))
             #expect(parser is PrimeXBTWalletDataParser)
         }
     }
@@ -119,7 +130,7 @@ struct PrimeXBTTests {
 
         @Test("Builds a signed GET metrics request")
         func testBuildsRequest() throws {
-            let exchange = Exchange(.primexbt, wallet: .unified)
+            let exchange = Exchange(.primexbtUSDT, wallet: .unified)
             let registry = RegistryHelper().getBybitRegistry(signer: CapturingSigner())
             let configuration = try #require(registry.configuration(for: exchange))
             let credentials = TestFixtures.TestCredentials.primexbt
@@ -165,26 +176,29 @@ struct PrimeXBTTests {
 
         @Test("ACCESS_DENIED maps to one credentials bucket with the request id")
         func testAccessDenied() throws {
-            let error = APIErrorMapper.mapHTTPResponse(
-                exchange: .primexbt,
-                endpoint: "/v3/trading/metrics",
-                data: Data(TestFixtures.PrimeXBT.errorAccessDenied.utf8),
-                response: response(status: 401)
-            )
+            for identifier in [ExchangeIdentifier.primexbtUSDT, .primexbtUSDC, .primexbtUSD] {
+                let error = APIErrorMapper.mapHTTPResponse(
+                    exchange: identifier,
+                    endpoint: "/v3/trading/metrics",
+                    data: Data(TestFixtures.PrimeXBT.errorAccessDenied.utf8),
+                    response: response(status: 401)
+                )
 
-            guard case .invalidCredentials(let context) = error else {
-                Issue.record("Expected invalidCredentials")
-                return
+                guard case .invalidCredentials(let context) = error else {
+                    Issue.record("Expected invalidCredentials for \(identifier.rawValue)")
+                    return
+                }
+                #expect(context.exchange == identifier)
+                #expect(context.apiCode == "ACCESS_DENIED")
+                #expect(context.rawMessage == "Invalid API key or signature")
+                #expect(context.requestId == "front/b6420f96-8029-4e4a-a410-8b5ca1228fd7")
             }
-            #expect(context.apiCode == "ACCESS_DENIED")
-            #expect(context.rawMessage == "Invalid API key or signature")
-            #expect(context.requestId == "front/b6420f96-8029-4e4a-a410-8b5ca1228fd7")
         }
 
         @Test("NOT_PERMITTED maps to permissionDenied")
         func testNotPermitted() {
             let error = APIErrorMapper.mapHTTPResponse(
-                exchange: .primexbt,
+                exchange: .primexbtUSDC,
                 endpoint: "/v3/trading/metrics",
                 data: Data(TestFixtures.PrimeXBT.errorNotPermitted.utf8),
                 response: response(status: 403)
@@ -200,7 +214,7 @@ struct PrimeXBTTests {
         @Test("SERVICE_UNAVAILABLE maps to a retryable server error")
         func testServiceUnavailable() {
             let error = APIErrorMapper.mapHTTPResponse(
-                exchange: .primexbt,
+                exchange: .primexbtUSD,
                 endpoint: "/v3/trading/metrics",
                 data: Data(TestFixtures.PrimeXBT.errorServiceUnavailable.utf8),
                 response: response(status: 503)
@@ -217,7 +231,7 @@ struct PrimeXBTTests {
         @Test("Body detector maps ACCESS_DENIED")
         func testBodyDetectorMapsAccessDenied() throws {
             do {
-                try PrimeXBTErrorDetector().detectError(
+                try PrimeXBTErrorDetector(exchange: .primexbtUSDC).detectError(
                     data: Data(TestFixtures.PrimeXBT.errorAccessDenied.utf8),
                     response: response(status: 200)
                 )
@@ -227,6 +241,7 @@ struct PrimeXBTTests {
                     Issue.record("Expected invalidCredentials")
                     return
                 }
+                #expect(context.exchange == .primexbtUSDC)
                 #expect(context.apiCode == "ACCESS_DENIED")
                 #expect(context.requestId == "front/b6420f96-8029-4e4a-a410-8b5ca1228fd7")
             }

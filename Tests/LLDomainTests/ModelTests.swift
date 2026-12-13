@@ -132,7 +132,9 @@ struct ModelTests {
             #expect(ExchangeIdentifier.bybit.rawValue == "bybit")
             #expect(ExchangeIdentifier.kucoin.rawValue == "kucoin")
             #expect(ExchangeIdentifier.binance.rawValue == "binance")
-            #expect(ExchangeIdentifier.primexbt.rawValue == "primexbt")
+            #expect(ExchangeIdentifier.primexbtUSDT.rawValue == "primexbt-usdt")
+            #expect(ExchangeIdentifier.primexbtUSDC.rawValue == "primexbt-usdc")
+            #expect(ExchangeIdentifier.primexbtUSD.rawValue == "primexbt-usd")
         }
         
         @Test("Can create custom identifier")

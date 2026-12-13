@@ -47,9 +47,10 @@ public class RegistryHelper {
     }
     
     public func defaultCapabilitiesForPrimeXBT() -> ExchangeCapabilities {
-        // A PrimeXBT key is bound to one margin account, so there is a single
-        // unified wallet. Demo and live keys share the same host; only the key
-        // determines which account is read. There is no key-info route.
+        // A PrimeXBT key is bound to one trading account, and an account is
+        // denominated in a single currency. Each currency account is registered
+        // as its own exchange, so there is a single unified wallet per exchange.
+        // Demo and live keys share the same host. There is no key-info route.
         ExchangeCapabilities(
             urls: [
                 .production: "https://api.primexbt.com"
@@ -104,8 +105,8 @@ public class RegistryHelper {
                 
                 requestBuilderFactories[.bybit] = bybitRequestBuilderFactory
                 
-            default: // PrimeXBT
-                capabilities[.primexbt] = defaultCapabilitiesForPrimeXBT()
+            default: // PrimeXBT currency accounts
+                capabilities[exchangeID] = defaultCapabilitiesForPrimeXBT()
                 
                 let primeXBTParserFactory: @Sendable (EndpointID) -> any LLResponseParserProtocol = { endpointType in
                     switch endpointType {
@@ -117,10 +118,10 @@ public class RegistryHelper {
                     }
                 }
                 
-                parserFactories[.primexbt] = primeXBTParserFactory
-                errorDetectors[.primexbt] = PrimeXBTErrorDetector()
+                parserFactories[exchangeID] = primeXBTParserFactory
+                errorDetectors[exchangeID] = PrimeXBTErrorDetector(exchange: exchangeID)
                 
-                let signer = exchanges[.primexbt] ?? MockSigner()
+                let signer = exchanges[exchangeID] ?? MockSigner()
                 let primeXBTRequestBuilderFactory: @Sendable (ExchangeConfiguration, Credentials, EndpointID) -> LLAPIRequestBuilder = { config, creds, endpointType in
                     switch endpointType {
                     case .wallet(_):
@@ -131,7 +132,7 @@ public class RegistryHelper {
                     }
                 }
                 
-                requestBuilderFactories[.primexbt] = primeXBTRequestBuilderFactory
+                requestBuilderFactories[exchangeID] = primeXBTRequestBuilderFactory
             }
         }
         
